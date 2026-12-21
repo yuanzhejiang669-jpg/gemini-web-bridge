@@ -11,7 +11,7 @@ from storage import Problem, json_bytes, read, require, strict_object
 
 ROOT = Path(__file__).resolve().parents[1]
 BC = "codex-browser-control-mcp"
-PUBLIC = ("gemini/server.py", "gemini/page.js", "gemini/local_bridge.py",
+PUBLIC = ("gemini/server.py", "gemini/page.js", "gemini/local_bridge.py", "gemini/assets.py", "gemini/capacity.py",
           BC + "/src/server.mjs", BC + "/src/snapshot-cache.mjs", BC + "/src/workflow.mjs", BC + "/LICENSE")
 OPTIONAL = ("gemini/browser_control.py", BC + "/package.json", BC + "/package-lock.json",
             BC + "/vendor/generic_simphtml_bridge.py", BC + "/vendor/generic_simphtml.py")

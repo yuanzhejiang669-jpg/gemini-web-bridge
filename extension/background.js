@@ -2,7 +2,9 @@
 // setup.py builds this static file from gemini/page.js. Never evaluate received JavaScript.
 importScripts('pairing.js','page-entry.js');
 const operations = new Set(['probe', 'inspect', 'reusable', 'abandon', 'reattach', 'loaded',
-  'configure', 'prepare', 'send', 'accepted', 'close_ok', 'park', 'poll']);
+  'configure', 'prepare', 'send', 'accepted', 'close_ok', 'park', 'poll',
+  'capabilities', 'web_history', 'observe_tab', 'disposable', 'stage_begin', 'stage_end', 'stage_chunk', 'stage_clear',
+  'upload', 'upload_status', 'image_chunk', 'start_research']);
 const seen = new Map(), restore = new Map();
 let socket, connecting = false, refreshTimer, retryTimer, ready = false;
 const app = url => /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?app(?:\/[\w-]+)?\/?(?:[?#].*)?$/.test(url || '');

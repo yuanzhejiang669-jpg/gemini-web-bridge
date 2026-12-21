@@ -110,8 +110,9 @@ try {
     incremental: true,
     resetCache: true,
   });
-  if (!baseline.baseline || !baseline.snapshot?.elements?.length) {
-    throw new Error("incremental browser_snapshot did not return an initial baseline");
+  if (!baseline.baseline || !baseline.snapshot?.elements?.length || baseline.snapshot.title !== "Codex Browser E2E") {
+    throw new Error("Snapshot not taken on the loaded test document: " +
+      JSON.stringify({ state: opened.readyState, title: baseline.snapshot?.title, count: baseline.snapshot?.elements?.length }));
   }
 
   const workflow = await rpc.tool("browser_workflow", {
@@ -162,6 +163,17 @@ try {
   });
   if (!screenshot.path) throw new Error("screenshot did not return a path");
 
+  const next = await rpc.tool("browser_open", {
+    port: browserPort,
+    tabId: opened.tabId,
+    newTab: false,
+    url: "data:text/html," + encodeURIComponent("<title>Second document</title><button>Ready</button>"),
+    timeoutMs: 10000,
+  });
+  const snapshot = await rpc.tool("browser_snapshot", { port: browserPort, tabId: opened.tabId });
+  if (next.readyState === "timeout" || snapshot.title !== "Second document") {
+    throw new Error("browser_open returned before the replacement page loaded");
+  }
   await rpc.tool("browser_stop", { port: browserPort, timeoutMs: 10000 });
   stopped = true;
   console.log(`OK: browser e2e passed on port ${browserPort}; screenshot=${screenshot.path}`);

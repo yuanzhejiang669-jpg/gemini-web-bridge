@@ -19,8 +19,9 @@ import runtime
 
 APP = "gemini-web-bridge"
 SKILL = Path(".agents/skills/gemini-web/SKILL.md")
-VERSION = "1.4.1+portable.1"
-TOOLS = {"gemini_submit", "gemini_result", "gemini_status", "gemini_cancel", "gemini_history"}
+VERSION = "2.0.0"
+TOOLS = {"gemini_submit", "gemini_result", "gemini_status", "gemini_cancel", "gemini_history",
+         "gemini_capabilities", "gemini_select_conversation", "gemini_confirm_research"}
 
 
 def state(base):
@@ -197,7 +198,7 @@ def check(args, home, base, paths, info):
     require(response.returncode == 0 and len(answers) == 2 and
             answers[0]["result"]["serverInfo"]["name"] == "gemini_web" and
             {tool["name"] for tool in answers[1]["result"]["tools"]} == TOOLS, "MCP 启动或工具列表检查失败。")
-    print("MCP 握手成功，5 个 Gemini 工具可用。")
+    print(f"MCP 握手成功，{len(TOOLS)} 个 Gemini 工具可用。")
     print("扩展目录", base / "extension")
     print("账号已绑定。" if cfg["account"] else "尚未绑定账号，请由本人运行 bind。")
     if args.live:

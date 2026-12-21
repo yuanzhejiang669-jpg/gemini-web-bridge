@@ -178,7 +178,8 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(len(self.files),20)
         self.assertFalse(self.db.execute('SELECT count(*) FROM queue WHERE prompt IS NOT NULL').fetchone()[0])
 
-    def test_five_in_flight_across_twenty_owners_and_late_arrival(self):
+    @patch('capacity.capacity',return_value={'max_parallel':5})
+    def test_five_in_flight_across_twenty_owners_and_late_arrival(self,capacity):
         lock=threading.Lock()
         release=threading.Event()
         five=threading.Event()
@@ -257,7 +258,8 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(s.report(self.db,free)['state'],'done')
         self.assertEqual(s.get_thread(self.db,s.scope(),gid)['job'],ids[-2])
 
-    def test_failure_does_not_block_siblings_and_preserves_source_link(self):
+    @patch('capacity.capacity',return_value={'max_parallel':7})
+    def test_failure_does_not_block_siblings_and_preserves_source_link(self,capacity):
         class Variable(FakeBrowser):
             def run(inner,row,save_tab):
                 answer=super(Variable,inner).run(row,save_tab)
@@ -276,7 +278,8 @@ class BridgeTest(unittest.TestCase):
         self.assertNotIn(ids[1],self.files)
         self.assertTrue(all(s.report(self.db,j)['state']=='done' for j in ids[2:]))
 
-    def test_parallel_web_flow_distinct_tabs_and_serial_picker(self):
+    @patch('capacity.capacity',return_value={'max_parallel':5})
+    def test_parallel_web_flow_distinct_tabs_and_serial_picker(self,capacity):
         barrier=threading.Barrier(5,timeout=5)
         mutex=threading.Lock()
         active_picker=set()
@@ -369,7 +372,7 @@ class BridgeTest(unittest.TestCase):
     def test_no_raw_credential_requests_or_paths(self):
         with patch.object(s,'OWNER','disabled-client'):
             with self.assertRaisesRegex(s.Failure,'bot_not_enabled'):s.call('gemini_submit',self.request(0))
-        for prompt in ('  ','authorization: Basic test','Bearer '+'A'*32,'password=testing','a'*(s.MAX_CHARS+1)):
+        for prompt in ('  ','authorization: Basic test','Bearer '+'A'*32,'password=testing'):
             with self.assertRaises(s.Failure): s.call('gemini_submit',{**self.request(1),'prompt':prompt})
         with self.assertRaises(s.Failure):s.call('gemini_submit',{**self.request(1),'url':'https://example.org'})
         with self.assertRaises(s.Failure):s.call('gemini_result',{'job_id':'../../sensitive'})
@@ -390,13 +393,13 @@ class BridgeTest(unittest.TestCase):
     def test_direct_options_and_format_idempotency(self):
         args={**self.request(1),'mode':'direct','model':'neo','thinking':'highest','output':'svg'}
         j=s.call('gemini_submit',args)['job_id']
-        self.assertEqual(j,s.call('gemini_submit',{**args,'model':'neon','thinking':'high'})['job_id'])
+        self.assertEqual(j,s.call('gemini_submit',{**args,'model':'neon','thinking':'highest'})['job_id'])
         with self.assertRaisesRegex(s.Failure,'request_id_conflict'):
             s.call('gemini_submit',{**args,'thinking':'medium'})
         with self.assertRaisesRegex(s.Failure,'invalid_model'):
-            s.call('gemini_submit',{**args,'model':'other'})
+            s.call('gemini_submit',{**args,'model':'\n'})
         with self.assertRaisesRegex(s.Failure,'invalid_thinking'):
-            s.call('gemini_submit',{**args,'thinking':'impossible'})
+            s.call('gemini_submit',{**args,'thinking':None})
         self.fake.kind='svg'
         with patch.object(self.fake,'run',return_value='<svg xmlns="http://www.w3.org/2000/svg"><rect width="1"/></svg>'):
             s.drain()
@@ -533,7 +536,7 @@ class BridgeTest(unittest.TestCase):
 
     def test_stdio(self):
         tools=s.rpc({'method':'tools/list','id':7})['result']['tools']
-        self.assertEqual(len(tools),5)
+        self.assertEqual(len(tools),8)
         for t in tools:
             if t['name'] in ('gemini_submit','gemini_result'):self.assertIn(s.RELAY,t['description'])
         self.assertEqual(s.rpc({'method':'initialize','id':4})['result']['instructions'],s.RELAY)
@@ -822,7 +825,7 @@ class DeliveryTest(unittest.TestCase):
         timer=[0]
         with patch.object(s.time,'monotonic',side_effect=lambda:timer[0]),patch.object(s.time,'sleep',side_effect=lambda n:timer.__setitem__(0,timer[0]+n)), \
              patch.object(b,'until',return_value={'sent':True,'model':'neon','thinking':'high'}) as send, \
-             patch.object(b,'page',side_effect=lambda *a,**k:{'accepted':timer[0]>.55}), \
+             patch.object(b,'page',side_effect=lambda *a,**k:{'accepted':timer[0]>1.8}), \
              patch.object(b,'active_in_window',side_effect=[7,9]),patch.object(b,'activate') as activate:
             info=b.submit_once('9','ref','test',{})
             self.assertGreaterEqual(info['confirm_ms'],550)

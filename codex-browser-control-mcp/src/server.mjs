@@ -1126,7 +1126,24 @@ function decodeWsFrames(socket, chunk) {
       socket.write(Buffer.from([0x8a, 0x00]));
       continue;
     }
-    if (opcode === 0x1) messages.push(payload.toString("utf8"));
+    // Chromium fragments long text messages, including in the middle of UTF-8.
+    // Reassemble before decoding JSON. Control frames may appear between fragments.
+    const final = Boolean(first & 0x80);
+    if (opcode === 0x1) {
+      if (socket._wsParts) throw new Error("Overlapping WebSocket messages");
+      if (final) messages.push(payload.toString("utf8"));
+      else {
+        if (!extensionSockets.has(socket)) throw new Error("Incomplete pairing frame");
+        socket._wsParts = [payload];
+      }
+    } else if (opcode === 0x0) {
+      if (!socket._wsParts) throw new Error("Unexpected WebSocket continuation");
+      socket._wsParts.push(payload);
+      if (final) {
+        messages.push(Buffer.concat(socket._wsParts).toString("utf8"));
+        socket._wsParts = undefined;
+      }
+    }
   }
   socket._wsBuffer = socket._wsBuffer.subarray(offset);
   return messages;
@@ -2025,10 +2042,22 @@ async function toolBrowserListTabs(args = {}) {
   });
 }
 
-async function waitForPageSettled(cdp, timeoutMs = 10000) {
+async function waitForPageSettled(cdp, timeoutMs = 10000, url = "", loaderId = "") {
   const started = Date.now();
+  // A newly opened tab can briefly report a complete *initial* about:blank.
+  // For in-place navigations the old document can also be fully loaded.
+  const probe = /^about:blank(?:[?#]|$)/i.test(url)
+    ? "document.readyState"
+    : "location.href === 'about:blank' ? 'loading' : document.readyState";
   while (Date.now() - started < timeoutMs) {
-    const state = await evaluateValue(cdp, "document.readyState", 5000).catch(() => "loading");
+    if (loaderId) {
+      const tree = await cdp.send("Page.getFrameTree", {}, 3000).catch(() => null);
+      if (tree?.frameTree?.frame?.loaderId !== loaderId) {
+        await sleep(75);
+        continue;
+      }
+    }
+    const state = await evaluateValue(cdp, probe, 5000).catch(() => "loading");
     if (state === "complete" || state === "interactive") return state;
     await sleep(200);
   }
@@ -2056,13 +2085,13 @@ async function toolBrowserOpen(args = {}) {
     return withTab(args, async (cdp, tab) => {
       const navigation = await cdp.send("Page.navigate", { url });
       if (navigation.errorText) throw new Error(navigation.errorText);
-      const readyState = await waitForPageSettled(cdp, Number(args.timeoutMs || 10000));
+      const readyState = await waitForPageSettled(cdp, Number(args.timeoutMs || 10000), url, navigation.loaderId);
       return toolResult({ ok: true, backend: route.backend, reusedTab: true, tabId: tab.id, url, readyState });
     });
   }
 
   const target = await createTarget(args);
-  const settled = await withTab({ ...args, tabId: target.id }, async (cdp) => waitForPageSettled(cdp, Number(args.timeoutMs || 10000)));
+  const settled = await withTab({ ...args, tabId: target.id }, async (cdp) => waitForPageSettled(cdp, Number(args.timeoutMs || 10000), url));
   return toolResult({
     ok: true,
     backend: route.backend,

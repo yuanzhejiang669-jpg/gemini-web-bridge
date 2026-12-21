@@ -1,7 +1,20 @@
 <!doctype html><meta charset="utf-8">
 <a href="https://accounts.google.com/SignOutOptions" aria-label="Google Account: person@example.invalid">Test account</a>
 <button data-test-id="bard-mode-menu-button">4 Neon 高</button>
-<main></main>
+<div id="chooser" hidden role="menu">
+  <button role="menuitemradio" data-test-id="bard-mode-option-neon">4 Neon</button>
+  <button role="menuitemradio" data-test-id="model-option-new">Test Horizon</button>
+  <button role="menuitemradio">Medium</button>
+  <button role="menuitemradio">High</button>
+  <button role="menuitemradio">Maximum</button>
+</div>
+<button data-test-id="toolbox-drawer-button">Tools</button>
+<section id="actions" hidden><button data-action="image">Create images</button><button data-action="research">Deep Research</button></section>
+<button data-test-id="image-quality" hidden>1K</button>
+<div id="quality" role="menu" hidden><button role="menuitemradio">1K</button><button role="menuitemradio">4K</button></div>
+<nav></nav><main></main>
+<input type="file" multiple hidden>
+<aside id="files"></aside>
 <rich-textarea><div class="ql-editor" role="textbox" contenteditable="true" style="white-space:pre-wrap;min-height:40px"></div></rich-textarea>
 <button class="send-button" aria-label="Send message">Send</button>
 <script>
@@ -10,6 +23,56 @@
 if (location.hash !== '#codex-gemini') {
   Object.defineProperty(document,'hidden',{get:()=>true});
   document.hasFocus = () => false;
+}
+const picker=document.querySelector('[data-test-id="bard-mode-menu-button"]');
+const levels=document.querySelector('#chooser');
+const more=document.querySelector('#actions');
+const quality=document.querySelector('#quality');
+const qualityButton=document.querySelector('[data-test-id="image-quality"]');
+let selected='chat',model='4 Neon',level='高',files=[];
+picker.onclick=()=>{levels.hidden=!levels.hidden};
+for(const b of levels.children)b.onclick=()=>{
+  if(b.dataset.testId)model=b.textContent;else level=b.textContent;
+  picker.textContent=model+' '+level;
+  levels.hidden=true;
+};
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')levels.hidden=true});
+document.querySelector('[data-test-id="toolbox-drawer-button"]').onclick=()=>{more.hidden=!more.hidden};
+for(const b of more.children)b.onclick=()=>{
+  selected=b.dataset.action;
+  b.setAttribute('aria-pressed','true');
+  if(selected==='image')qualityButton.hidden=false;
+};
+qualityButton.onclick=()=>{quality.hidden=false};
+for(const b of quality.children)b.onclick=()=>{qualityButton.textContent=b.textContent;quality.hidden=true};
+for(const key of Object.keys(localStorage)){
+  const link=document.createElement('a');
+  link.href='/app/'+key;link.textContent='对话 '+key;
+  document.querySelector('nav').append(link);
+}
+const fileBox=document.querySelector('#files');
+document.querySelector('input[type=file]').onchange=async event=>{
+  const list=[...event.target.files];
+  for(const file of list){
+    const chip=document.createElement('div');
+    chip.className='file-preview';
+    chip.textContent=file.name;
+    chip.setAttribute('aria-busy','true');
+    fileBox.append(chip);
+    if(file.name==='broken.pdf'){
+      chip.className='error-message';chip.textContent='Upload failed';
+      break;
+    }
+    const sha=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+    files.push({name:file.name,size:file.size,sha:Array.from(new Uint8Array(sha),n=>n.toString(16).padStart(2,'0')).join('')});
+    setTimeout(()=>chip.setAttribute('aria-busy','false'),180);
+  }
+};
+function sample(width,height) {
+  const canvas=document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  canvas.getContext('2d').fillRect(0,0,width,height);
+  return canvas.toDataURL('image/png');
 }
 const editor = document.querySelector('.ql-editor');
 let id = location.pathname.split('/')[2];
@@ -20,6 +83,39 @@ function append(turn) {
   panel.innerHTML = '<user-query></user-query><model-response><message-content></message-content><button aria-label="Copy response">Copy</button></model-response>';
   panel.querySelector('user-query').textContent = turn.text;
   panel.querySelector('message-content').textContent = '离线回复 ' + turn.text;
+  const body=panel.querySelector('message-content');
+  if(turn.task==='image'){
+    const img=document.createElement('img');
+    img.src=sample(2,2);
+    body.append(img);
+    const link=document.createElement(turn.files.length?'button':'a');
+    link.setAttribute('aria-label','Download full size');
+    link.textContent='Download full size';
+    if(turn.files.length)link.onclick=()=>{
+      const a=document.createElement('a');
+      a.href=sample(83,47);a.download='edit.png';a.click();
+    };
+    else{link.href=sample(79,43);link.download='original.png';}
+    if(turn.text!=='preview-only')body.append(link);
+  }
+  if(turn.task==='research'){
+    function publish(){
+      body.innerHTML='<deep-research-report><p>离线报告正文</p><a href="https://example.org/source">来源</a></deep-research-report>';
+    }
+    if(turn.confirmed)publish();
+    else{
+      body.innerHTML='<deep-research-plan>离线研究提纲</deep-research-plan><button>Start research</button>';
+      body.querySelector('button').onclick=()=>{
+        turn.confirmed=(turn.confirmed||0)+1;
+        if(turn.text==='明确授权的研究'){
+          const next={text:'Start research',key:crypto.randomUUID(),confirmed:1,task:'research'};
+          items.push(next);
+          append(next);
+        } else publish();
+        localStorage.setItem(id,JSON.stringify(items));
+      };
+    }
+  }
   document.querySelector('main').append(panel);
 }
 const items = JSON.parse(localStorage.getItem(id) || '[]');
@@ -29,7 +125,10 @@ document.querySelector('.send-button').onclick = () => {
     id = crypto.randomUUID();
     history.replaceState({}, '', '/app/' + id);
   }
-  const turn = {text:editor.innerText, key:crypto.randomUUID()};
+  const turn = {text:editor.innerText, key:crypto.randomUUID(), files,task:selected,model,level,quality:qualityButton.textContent};
+  files=[];
+  fileBox.replaceChildren();
+  document.querySelector('input[type=file]').value='';
   items.push(turn);
   localStorage.setItem(id, JSON.stringify(items));
   append(turn);

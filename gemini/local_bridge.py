@@ -160,17 +160,23 @@ class Transport:
         cfg = config()
         if not self.account or self.account != cfg["account"] or self.kind != cfg["transport"]:
             raise BridgeError("restart_required")
-        if self.link is None:
+        first = self.link is None
+        if first:
             self.link = connection()
-        if body.get("cmd") == "find_session":
+        if first or body.get("cmd") == "find_session":
             health = self._ensure(cfg.get("node", ""))
             deadline = time.monotonic() + 8
-            while not health.get("sockets") and time.monotonic() < deadline:
+            while (not health.get("sockets") or not health.get("sessions")) and time.monotonic() < deadline:
                 time.sleep(.2)
                 health = self._health() or {}
             if not health.get("sockets"):
                 raise BridgeError("extension_offline")
             if health["sockets"] > 1:
                 raise BridgeError("choose_browser")
-        # Never retry a payload after an ambiguous failure.
-        return self._request(body)
+        # A future read can restore transport. An ambiguous action is never replayed.
+        try:
+            return self._request(body)
+        except BridgeError as exc:
+            if str(exc) in {"bridge_offline", "bridge_auth", "bridge_http"}:
+                self.link = None
+            raise

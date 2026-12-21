@@ -1,12 +1,14 @@
-# Gemini Web Bridge
+# Gemini Web Bridge 2.0
 
 让 **Codex 和 Antigravity（反重力）** 在本机调用你已登录的 Gemini 网页。你在客户端提出任务，MCP 把指定的原文交给 Gemini，再把第一份回复或文件带回本机。
 
-这是日常使用的 Gemini Web MCP 1.4.1 和 Codex Browser Control 0.7.0 的独立分发版。仓库内含两个 MCP 的源码、浏览器扩展、配套 Skill、安装器和测试。无需飞书、Bot、其他 GitHub 项目或 Gemini API Key。每台电脑单独配对，使用自己的 Google 账号。
+2.0 在原有 Gemini Web MCP 和 Codex Browser Control 的基础上增加了原件上传、动态选模、图片生成与修改、深度研究、网页会话选择和资源调度。仓库内含两个 MCP 的源码、浏览器扩展、配套 Skill、安装器和测试。无需飞书、Bot、其他 GitHub 项目或 Gemini API Key。每台电脑单独配对，使用自己的 Google 账号。
+
+**从旧版更新**　先结束未完成的任务，解压新版，在新版目录运行 `python setup.py install --dry-run`，核对后运行 `python setup.py install`。安装器保留原有配对、账号和安装模式。点浏览器扩展的「重新加载」，重新打开客户端并运行 `python setup.py doctor --live`。如果旧版由其他程序安装，遇到同名配置请先确认来源。不要覆盖原配置。
 
 ## 把这段发给你的 Agent
 
-> 请阅读 https://github.com/yuanzhejiang669-jpg/gemini-web-bridge 的 README 和 AGENTS.md，在我的电脑上为 Codex 和 Antigravity 安装 Gemini 网页模式。先检查 Python、Node.js 和已有配置，预览后安装。保留其他 MCP 和 Skill。告诉我需要加载的扩展目录，让我自己在本机绑定邮箱、登录 Gemini。然后运行 doctor --live 验证，不要提交问题。未完成的步骤请具体说明。
+> 请使用我提供的 Gemini Web Bridge 2.0 安装包，先核对 setup.py 中的版本，再阅读包内 README 和 AGENTS.md。在我的电脑上为 Codex 和 Antigravity 安装 Gemini 网页模式。先检查 Python、Node.js 和已有配置，预览后安装。保留其他 MCP 和 Skill。告诉我需要加载的扩展目录，让我自己在本机绑定邮箱、登录 Gemini。然后运行 doctor --live 验证，不要提交问题。未完成的步骤请具体说明。
 
 如果还要像原部署一样在两个客户端中使用独立的通用浏览器工具，把「Gemini 网页模式」改成「完整 Browser Control 模式，我同意使用具有全部网站访问权限的扩展」。两个选项都在此仓库。
 
@@ -15,11 +17,11 @@
 | Gemini 网页模式（默认） | `gemini_web`，内置 Browser Control 传输服务 | 限定 `gemini.google.com`，执行随扩展打包的固定页面函数 |
 | 完整 Browser Control 模式 | `gemini_web` 和 `codex_browser_control` | 原通用扩展可访问所有网站、标签页、Cookie 和调试器。仅在可信个人环境按需启用 |
 
-**两种模式都要加载一次扩展。每台电脑只选一种模式，只在一个浏览器配置中加载。** 默认模式可完成 Gemini 网页问答、续聊、文本和 SVG 取回。通用浏览器自动化需要完整模式。各模式的必需文件都在这里。
+**两种模式都要加载一次扩展。每台电脑只选一种模式，只在一个浏览器配置中加载。** 专用和完整模式使用同一套 Gemini 功能，包括文件、图片和深度研究。通用浏览器自动化需要完整模式。各模式的必需文件都在这里。
 
 ## Windows 快速安装
 
-1. [下载 ZIP](https://github.com/yuanzhejiang669-jpg/gemini-web-bridge/archive/refs/heads/main.zip) 并完整解压，在包含 `setup.py` 的目录打开 PowerShell。也可用 Git 克隆。准备好 Edge 或 Chrome、[Python 3.11 以上](https://www.python.org/downloads/windows/) 和 [Node.js 22 以上](https://nodejs.org/en/download)。常规网页模式无需运行 npm 或 pip。
+1. 完整解压收到的安装包，在包含 `setup.py` 的目录打开 PowerShell。也可从[项目仓库](https://github.com/yuanzhejiang669-jpg/gemini-web-bridge)获取源码，请先确认版本。准备好 Edge 或 Chrome、[Python 3.11 以上](https://www.python.org/downloads/windows/) 和 [Node.js 22 以上](https://nodejs.org/en/download)。常规网页模式无需运行 npm 或 pip。
 2. 使用下面的命令预览，选择一个安装方式。依赖已齐时可以双击 `install.cmd` 安装默认模式。缺依赖时可明确选择 `.\install.ps1 -InstallMissing` 由 Windows 包管理器补装，按提示确认。安装器不会关闭或重启客户端。
 
 ```powershell
@@ -65,9 +67,24 @@ python -I -B -X utf8 setup.py doctor --live
 | 用 Gemini 网页问「为什么黄昏的云是橙色的？」 | 在后台打开新会话，只提交引号里的问题，取回第一份回复 |
 | 接着刚才的 Gemini 话题问「那阴天呢？」 | 用 `continue` 接续最近核对过的会话，校验上一轮 ID |
 | 看一下这个工作区最近用过的 Gemini 对话 | 从本机索引读取历史，不向 Gemini 发问题 |
-| 让 Gemini 分别回答这三个独立问题 | 每个问题单独排队，最多同时处理五项，同一网页会话串行 |
+| 把我选中的三篇 PDF 原件交给 Gemini 比对实验方法 | 逐个核对文件，等网页显示完整的附件集合后才发问题。仍需网页实际支持这些文件 |
+| 先看看我的网页提供哪些模型和思考等级 | 在独立后台页读取选择菜单，不提交任何提示词 |
+| 用 Gemini 网页生成一张高清示意图，下载原图 | 核对图片工具和可见画质选项，读取完整尺寸下载结果，记录文件、实际像素和字节数 |
+| 继续修改刚才那张图，把右侧留白增加一点 | 续接已确认有图片结果的会话。修改其他图片时也可按授权上传原件 |
+| 用 Gemini Deep Research 调研这个课题，先让我看计划 | 等网页展示研究计划，由本人确认对应计划后再开始，完成后保存报告正文和可读取的来源链接 |
+| 找到 Gemini 网页侧栏里的上周那个话题 | 电脑端按需读取已加载的侧栏列表，选定后核对原会话和末轮。默认历史仍为本地记录 |
+| 让 Gemini 分别回答这十二个独立问题 | 独立使用后台标签页，依据资源和网页反馈排队。同一会话始终按顺序发送 |
 
 默认新话题。需要续聊时请明确说出来。网页可能短暂切到前台以确认发送，随后尝试恢复原标签页。请勿编辑正在由工具处理的后台草稿。
+
+### 怎么判断文件和任务是否真正提交
+
+- `not_sent` 表示尚未发送问题。上传文件是单独的网页操作，在点击发送之前 Google 可能已收到部分附件。
+- `unknown` 表示点击结果还不能核实。先查原任务和网页，避免重复提交。
+- `web_acknowledged` 表示网页里已经出现对应的提问。文件清单会另列输入框的核对证据。只有模型回答后才能进一步判断它读懂了什么。
+- `awaiting_confirmation` 表示当前返回的是研究计划。需要确认原计划或放弃本次任务，先不要将计划当成完成的报告。
+
+详见 [八个 MCP 工具和请求示例](docs/usage.md)。
 
 ## 常见问题
 
@@ -80,6 +97,11 @@ python -I -B -X utf8 setup.py doctor --live
 | `bridge_auth` / `port_in_use` | 检查扩展目录。端口冲突时重跑 `python setup.py install --port 0`，重新加载扩展、重启客户端 |
 | `bridge_tab` / `mode_loading` / `page_timeout` | 确认网页正常加载，检查账号、语言和模型选择器。网页改版可能需要更新适配器 |
 | `unconfirmed_check_tab` / `uncertain` | 先查原任务和网页，防止重复提交。重试保留原 `request_id` |
+| `file_authorization_required` / `private_file` | 只明确指定本次授权给 Google 的文件，避开凭据、密钥、链接和个人配置目录 |
+| `upload_not_visible` / `attachment_unverified` / `upload_rejected` | 检查网页上传提示、文件名、大小、格式与账号额度。不要退回纯文本悄悄提交 |
+| `attachment_receipt_mismatch` | 问题已回显，但回显附件数量有差异。请检查原网页，无需重发 |
+| `original_unavailable` / `original_download_unverified` | 网页没有可验证的完整尺寸下载，或浏览器未能读取原始字节。可在原会话人工核实，工具不交付缩略图 |
+| `research_plan_changed` / `research_start_uncertain` | 计划或按钮状态有变化。核对网页，避免重复启动研究 |
 | 配置冲突 | 原配置会保留。确认冲突项的用途，必要时仅安装另一个客户端。请勿直接覆盖整个配置文件 |
 | 客户端里看不到工具 | 在客户端核对实际 MCP 配置路径和工作区信任状态。重新加载 MCP 或重启。自定义启动器可能使用独立配置 |
 
@@ -92,7 +114,11 @@ python -I -B -X utf8 setup.py doctor --live
 
 ## 能力范围
 
-网页桥支持**用户授权的纯文本任务**以及网页回复的 Markdown、纯文本、单个代码块和经过校验的静态 SVG。网页富文本转 Markdown 可能改变排版。没有开放通用文件上传、读取全部 Gemini 历史或自动生成图片下载。实际模型、额度和验证流程由登录的网页决定。不会自动改写任务、切换模型重试或绕过验证。网页结构变化可能影响识别。
+MCP 支持经授权的任务原文与本地文件原件，网页返回的文本、Markdown、代码、静态 SVG、研究报告和可核验的完整尺寸图片会留在本机。未对提示词设置固定字数上限。网页编辑器如果改变原文，提交前会停止。用户消息的显示格式、缩进、字体和 Markdown 排版可能与网页渲染不同。
+
+文件格式、数量、生成质量、验证码、模型和额度依赖登录的 Google 账号及网页。没有对应控件时会说明限制。附件功能验证的是原件传输和网页回执，不能保证模型逐个解析所有内容。研究报告按能读取的网页正文和来源保存，图表或跨域嵌入内容可能无法完整导出。
+
+本版已在两种扩展模式下用独立 Chrome 和离线网页样例进行集成验证。正式网页可能因账号、地区和灰度更新而不同。详见 [验证范围](docs/deployment.md)。
 
 [部署细节与验证方法](docs/deployment.md) · [给 Agent 的安装说明](AGENTS.md) · [配套 Skill](skills/gemini-web/SKILL.md) · [Browser Control 独立组件](codex-browser-control-mcp/README.md)
 

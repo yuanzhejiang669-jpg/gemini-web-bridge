@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8">
+<a href="https://accounts.google.com/SignOutOptions" aria-label="Google Account: person@example.invalid">Test account</a>
+<button data-test-id="bard-mode-menu-button">4 Neon 高</button>
+<main></main>
+<rich-textarea><div class="ql-editor" role="textbox" contenteditable="true" style="white-space:pre-wrap;min-height:40px"></div></rich-textarea>
+<button class="send-button" aria-label="Send message">Send</button>
+<script>
+// Headless Chromium reports all its pages visible. Keep the pinned fixture
+// visible and give newly created test documents desktop background semantics.
+if (location.hash !== '#codex-gemini') {
+  Object.defineProperty(document,'hidden',{get:()=>true});
+  document.hasFocus = () => false;
+}
+const editor = document.querySelector('.ql-editor');
+let id = location.pathname.split('/')[2];
+function append(turn) {
+  const panel = document.createElement('section');
+  panel.className = 'conversation-container';
+  panel.id = turn.key;
+  panel.innerHTML = '<user-query></user-query><model-response><message-content></message-content><button aria-label="Copy response">Copy</button></model-response>';
+  panel.querySelector('user-query').textContent = turn.text;
+  panel.querySelector('message-content').textContent = '离线回复 ' + turn.text;
+  document.querySelector('main').append(panel);
+}
+const items = JSON.parse(localStorage.getItem(id) || '[]');
+items.forEach(append);
+document.querySelector('.send-button').onclick = () => {
+  if (!id) {
+    id = crypto.randomUUID();
+    history.replaceState({}, '', '/app/' + id);
+  }
+  const turn = {text:editor.innerText, key:crypto.randomUUID()};
+  items.push(turn);
+  localStorage.setItem(id, JSON.stringify(items));
+  append(turn);
+  editor.textContent = '';
+};
+</script>

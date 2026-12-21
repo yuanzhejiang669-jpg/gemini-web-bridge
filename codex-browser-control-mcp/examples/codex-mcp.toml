@@ -1,0 +1,6 @@
+[mcp_servers.codex_browser_control]
+type = "stdio"
+command = "node"
+args = ["C:/Tools/gemini-web-bridge/codex-browser-control-mcp/src/server.mjs"]
+# For a portable browser, set BROWSER_CONTROL_BROWSER_PATH and list the same exact executable in BROWSER_CONTROL_ALLOWED_BROWSER_PATHS.
+env = { BROWSER_CONTROL_EXTENSION_PORT = "18795", BROWSER_CONTROL_EXTENSION_TOKEN = "replace-with-local-token", BROWSER_CONTROL_OUTPUT_DIR = "C:/Tools/browser-output" }

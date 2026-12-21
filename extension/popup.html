@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini Web Bridge</title>
+<style>
+body {margin:0;padding:20px;width:270px;color:#172c42;background:#fbfcff;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+h1 {margin:0 0 12px;font-size:17px} p{margin:10px 0} small{font-size:12px;color:#515f71}
+#state {display:flex;align-items:center;gap:8px;font-weight:600}
+#state:before {content:"";width:9px;height:9px;border-radius:50%;background:#bd701a}
+#state.up:before{background:#068267}
+a {display:block;text-align:center;padding:9px 12px;border-radius:8px;background:#2359a6;color:white;text-decoration:none;margin-top:12px}
+</style>
+<h1>Gemini Web Bridge</h1>
+<div id="state" role="status">正在检查本机连接</div>
+<p id="hint">连接仅在有需要时启动。</p>
+<small>请只在一个浏览器配置中启用。账号是否匹配由 gemini_status 核对。</small>
+<a href="https://gemini.google.com/app#codex-gemini" target="_blank" rel="noopener noreferrer">打开 Gemini 定位页</a>
+<script src="popup.js"></script>
+</html>

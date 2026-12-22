@@ -1,4 +1,4 @@
-# Gemini Web Bridge 2.1.0
+# Gemini Web Bridge 2.1.1
 
 让 **Codex 和 Antigravity（反重力）** 在本机调用你已登录的 Gemini 网页。你在客户端提出任务，MCP 把指定的原文交给 Gemini，再把第一份回复或文件带回本机。
 
@@ -7,6 +7,8 @@
 2.1 支持按需启动 Chrome 或 Edge、补开 Gemini 页、独立浏览器配置、MCP 实时进度和可选正文预览。Mac 可用双击安装入口，另提供实验性的 Safari 通道。保留原件上传、动态选模、图片生成与修改、深度研究、网页会话选择和资源调度。
 
 仓库内含两个 MCP 的源码、浏览器扩展、配套 Skill、安装器和测试。无需飞书、Bot、其他 GitHub 项目或 Gemini API Key。每台电脑单独配对，使用自己的 Google 账号。
+
+**2.1.1 更新**　Gemini 将文件主名和 PDF 类型分开显示时，桥接程序会逐件核对。页面同时提供读屏标题和正文时，使用正文核对提问，避免把同一句话读两遍。Windows 飞书桌面版按需启动浏览器时会正确使用已配对的用户配置。[查看五份 PDF 的核验和导出方法](docs/usage.md#核对和导出-pdf)
 
 **从旧版更新**　先结束未完成的任务，解压新版，在新版目录运行 `python setup.py install --dry-run`，核对后运行 `python setup.py install`。安装器保留原有配对、账号和安装模式。Chrome 或 Edge 用户点扩展的「重新加载」。然后重新打开客户端并运行 `python setup.py doctor --live`。如果旧版由其他程序安装，遇到同名配置请先确认来源。不要覆盖原配置。
 
@@ -140,7 +142,7 @@ python setup.py open
 | `choose_browser` / `pin_changed` | 仅让一个浏览器配置启用此扩展，保留一个定位页 |
 | `bridge_auth` / `port_in_use` | 检查扩展目录。端口冲突时重跑 `python setup.py install --port 0`，重新加载扩展、重启客户端 |
 | `bridge_tab` / `mode_loading` / `page_timeout` | 确认网页正常加载，检查账号、语言和模型选择器。网页改版可能需要更新适配器 |
-| `unconfirmed_check_tab` / `uncertain` | 先查原任务和网页，防止重复提交。重试保留原 `request_id` |
+| `unconfirmed_check_tab` / `uncertain` | 先用 `gemini_result` 核对原任务。若窗口最小化，恢复该窗口检查原提问，勿重复点击发送 |
 | `file_authorization_required` / `private_file` | 只明确指定本次授权给 Google 的文件，避开凭据、密钥、链接和个人配置目录 |
 | `upload_not_visible` / `attachment_unverified` / `upload_rejected` | 检查网页上传提示、文件名、大小、格式与账号额度。不要退回纯文本悄悄提交 |
 | `attachment_receipt_mismatch` | 问题已回显，但回显附件数量有差异。请检查原网页，无需重发 |

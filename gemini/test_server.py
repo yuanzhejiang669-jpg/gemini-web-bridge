@@ -851,6 +851,32 @@ class DeliveryTest(unittest.TestCase):
             self.assertFalse(b.submit_once('9','ref','test',{})['focus_used'])
             activate.assert_not_called()
 
+class BrowserEnvironmentTest(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows desktop bridge")
+    def test_only_feishu_child_uses_real_browser_directory(self):
+        profile = Path.cwd() / "example-profile"
+        native = profile / "AppData" / "Local"
+        isolated = str(native / "CodexFeishuBridgeDesktop" / "runtime-localappdata")
+        with patch.dict(os.environ, {"USERPROFILE":str(profile), "LOCALAPPDATA":isolated,
+                                    "CODEX_FEISHU_INSTANCE_NAME":"example",
+                                    "BROWSER_CONTROL_EXTENSION_TOKEN":"fake"}, clear=True), \
+             patch.object(Path, "is_dir", return_value=True):
+            child = s.launcher.browser_env()
+            self.assertEqual(child["LOCALAPPDATA"], str(native))
+            self.assertEqual(s.launcher.candidates("chrome"), [native / "Google/Chrome/Application/chrome.exe"])
+            self.assertEqual(s.launcher.candidates("edge"), [native / "Microsoft/Edge/Application/msedge.exe"])
+            self.assertNotIn("BROWSER_CONTROL_EXTENSION_TOKEN", child)
+            self.assertNotIn("CODEX_FEISHU_INSTANCE_NAME", child)
+            self.assertEqual(os.environ["LOCALAPPDATA"], isolated)
+            with patch.object(Path, "is_dir", return_value=False):
+                self.assertEqual(s.launcher.browser_env()["LOCALAPPDATA"], isolated)
+            custom = str(profile / "custom-data")
+            with patch.dict(os.environ, {"LOCALAPPDATA":custom}):
+                self.assertEqual(s.launcher.browser_env()["LOCALAPPDATA"], custom)
+            os.environ.pop("CODEX_FEISHU_INSTANCE_NAME")
+            self.assertEqual(s.launcher.browser_env()["LOCALAPPDATA"], isolated)
+
+
 class CapabilityStartupTest(unittest.TestCase):
     def survey(self, delay, never=False, switch=False):
         b=s.Browser()

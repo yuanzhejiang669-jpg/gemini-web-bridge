@@ -50,13 +50,24 @@ for(const key of Object.keys(localStorage)){
   link.href='/app/'+key;link.textContent='对话 '+key;
   document.querySelector('nav').append(link);
 }
+// Match the split name/type on Gemini PDF tiles, along with the legacy full-name layout.
+function filePreview(name){
+  const pdf=/\.pdf$/i.test(name);
+  const chip=document.createElement(pdf?'uploader-file-preview':'div');
+  if(pdf){
+    chip.innerHTML='<gem-attachment><span class="gem-attachment-extension-label">PDF</span> <span class="gem-attachment-text"></span></gem-attachment>';
+    chip.querySelector('.gem-attachment-text').textContent=name.slice(0,-4);
+  }else{
+    chip.className='file-preview';
+    chip.textContent=name;
+  }
+  return chip;
+}
 const fileBox=document.querySelector('#files');
 document.querySelector('input[type=file]').onchange=async event=>{
   const list=[...event.target.files];
   for(const file of list){
-    const chip=document.createElement('div');
-    chip.className='file-preview';
-    chip.textContent=file.name;
+    const chip=filePreview(file.name);
     chip.setAttribute('aria-busy','true');
     fileBox.append(chip);
     if(file.name==='broken.pdf'){
@@ -81,7 +92,25 @@ function append(turn) {
   panel.className = 'conversation-container';
   panel.id = turn.key;
   panel.innerHTML = '<user-query></user-query><model-response><message-content></message-content><button aria-label="Copy response">Copy</button></model-response>';
-  panel.querySelector('user-query').textContent = turn.text;
+  const query=panel.querySelector('user-query');
+  if(turn.files?.some(f=>/\.pdf$/i.test(f.name))){
+    for(const file of turn.files)query.append(filePreview(file.name));
+    const content=document.createElement('div');
+    content.className='query-text';
+    const heading=document.createElement('h5');
+    heading.className='cdk-visually-hidden screen-reader-user-query-label';
+    heading.style.cssText='position:absolute;clip:rect(0,0,0,0);height:1px;width:1px;overflow:hidden';
+    heading.textContent='你说 '+turn.text;
+    content.append(heading);
+    for(const text of turn.text.split('\n')){
+      const line=document.createElement('p');
+      line.className='query-text-line';
+      line.setAttribute('aria-hidden','true');
+      line.textContent=text;
+      content.append(line);
+    }
+    query.append(content);
+  }else query.textContent=turn.text;
   panel.querySelector('message-content').textContent = '离线回复 ' + turn.text;
   const body=panel.querySelector('message-content');
   if(turn.text==='stream-fixture'){

@@ -21,7 +21,7 @@ import launcher
 
 APP = "gemini-web-bridge"
 SKILL = Path(".agents/skills/gemini-web/SKILL.md")
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 TOOLS = {"gemini_submit", "gemini_result", "gemini_status", "gemini_cancel", "gemini_history",
          "gemini_capabilities", "gemini_select_conversation", "gemini_confirm_research"}
 

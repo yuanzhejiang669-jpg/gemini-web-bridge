@@ -219,6 +219,26 @@ try {
   assert.deepEqual((await saved(batch.conversation_id)).files,wanted);
   assert.equal(batch.files.length,10);
   assert.ok(batch.files.every(f=>f.state==='submitted_with_prompt'&&!f.path));
+  const documents=[],expectedPDFs=[];
+  for(const name of ['01-sample.pdf','02-试卷.pdf','03-有 空格.pdf','04-复核.PDF','05-修订.v2.pdf']){
+    const payload=Buffer.concat([Buffer.from('%PDF-1.4\n'+name+'\n'),Buffer.alloc(documents.length===4?450000:128,32),Buffer.from('\n%%EOF\n')]);
+    const path=join(home,name);
+    writeFileSync(path,payload);
+    documents.push(path);
+    expectedPDFs.push({name,size:payload.length,sha:createHash('sha256').update(payload).digest('hex')});
+  }
+  const request='核对这五份资料\n保留顺序';
+  const pdfOptions={files:documents,files_authorized:true};
+  const pdfBatch=await ask(request,pdfOptions);
+  const originalTurn=await saved(pdfBatch.conversation_id);
+  assert.equal(originalTurn.text,request);
+  assert.deepEqual(originalTurn.files,expectedPDFs);
+  assert.deepEqual(pdfBatch.metrics.attachment_evidence,documents.map(()=>'pdf_stem_and_type'));
+  assert.equal(pdfBatch.metrics.receipt_count,5);
+  assert.equal(pdfBatch.metrics.echo,'exact');
+  assert.equal((await ask(request,pdfOptions)).job_id,pdfBatch.job_id);
+  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).length,pdfBatch.conversation_id),1);
+  console.log('PASS five split PDF tiles, original bytes, hidden duplicate label and single submission');
   const broken=join(home,'broken.pdf');
   writeFileSync(broken,'expected failure');
   const partial=await ask('不能漏件',{files:[paths[0],broken],files_authorized:true},'failed');

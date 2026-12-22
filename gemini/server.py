@@ -1416,7 +1416,7 @@ def call(name,args):
         raise Failure(issue)
     if name=='gemini_status':
         counts={**capacity.capacity(),'running':0,'queued':0,'awaiting_confirmation':0,
-                'version':'2.1.0','transport':CFG.get('transport'),'launch':CFG.get('launch',{}),
+                'version':'2.1.1','transport':CFG.get('transport'),'launch':CFG.get('launch',{}),
                 'focus_fallback':FOCUS_FALLBACK}
         if (DATA/'queue.sqlite3').is_file():
             with contextlib.closing(sqlite3.connect((DATA/'queue.sqlite3').as_uri()+'?mode=ro',uri=True)) as db:
@@ -1488,7 +1488,7 @@ def rpc(message, emit=None):
     if method=='initialize':
         version=params.get('protocolVersion')
         if version not in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25'): version='2025-11-25'
-        reply['result']=dict(protocolVersion=version,capabilities={'tools':{}},instructions=RELAY,serverInfo={'name':'gemini_web','version':'2.1.0'})
+        reply['result']=dict(protocolVersion=version,capabilities={'tools':{}},instructions=RELAY,serverInfo={'name':'gemini_web','version':'2.1.1'})
     elif method=='ping': reply['result']={}
     elif method=='tools/list': reply['result']={'tools':TOOLS}
     elif method=='tools/call':

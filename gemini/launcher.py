@@ -69,8 +69,9 @@ def candidates(name, platform=None):
         return []
     if platform == "win32":
         rel = "Google/Chrome/Application/chrome.exe" if name == "chrome" else "Microsoft/Edge/Application/msedge.exe"
-        return [Path(os.environ[k]) / rel for k in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
-                if os.environ.get(k) and Path(os.environ[k]).is_absolute()]
+        env = browser_env()
+        return [Path(env[k]) / rel for k in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
+                if env.get(k) and Path(env[k]).is_absolute()]
     bins = ("google-chrome", "google-chrome-stable", "chromium") if name == "chrome" else ("microsoft-edge", "microsoft-edge-stable")
     return [Path("/usr/bin") / n for n in bins]
 
@@ -144,10 +145,19 @@ def command(home, options, foreground=False):
 
 
 def browser_env():
-    return {k:v for k,v in os.environ.items() if k.upper() in {
+    env = {k:v for k,v in os.environ.items() if k.upper() in {
         "PATH","HOME","USER","LOGNAME","TMPDIR","TMP","TEMP","WINDIR","SYSTEMROOT","SYSTEMDRIVE",
         "PROGRAMDATA","PROGRAMFILES","PROGRAMFILES(X86)","LOCALAPPDATA","APPDATA","USERPROFILE",
         "DISPLAY","WAYLAND_DISPLAY","XDG_RUNTIME_DIR","DBUS_SESSION_BUS_ADDRESS","LANG","LC_ALL"}}
+    # The Feishu desktop isolates its own app data. Passing that directory on
+    # would start a different Edge/Chrome profile without the paired extension.
+    if sys.platform == "win32" and os.environ.get("CODEX_FEISHU_INSTANCE_NAME"):
+        profile = Path(env.get("USERPROFILE", ""))
+        native = profile / "AppData" / "Local"
+        isolated = native / "CodexFeishuBridgeDesktop" / "runtime-localappdata"
+        if profile.is_absolute() and Path(env.get("LOCALAPPDATA", "")) == isolated and native.is_dir():
+            env["LOCALAPPDATA"] = str(native)
+    return env
 
 
 def launch(home, options, foreground=False):

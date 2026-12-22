@@ -50,10 +50,15 @@ def exercise(home):
         assert first["delivery"]=="web_acknowledged" and "中文" in first["text"]
         follow=query("继续核对",conversation="continue")
         assert follow["conversation_id"]==first["conversation_id"]
-        pdf=home/"有空格 的研究.pdf"
-        pdf.write_bytes(b"fixture-bytes"*25000)
-        files=query("上传",files=[str(pdf)],files_authorized=True)
-        assert files["files"][0]["state"]=="submitted_with_prompt"
+        inputs=[]
+        for i,name in enumerate(["文档一.pdf","有空格 的研究.pdf","记录.2.pdf","修订.PDF","附件.pdf"]):
+            pdf=home/name
+            pdf.write_bytes(b"fixture-bytes"*25000+bytes([i]))
+            inputs.append(str(pdf))
+        files=query("上传",files=inputs,files_authorized=True)
+        assert len(files["files"])==5 and all(f["state"]=="submitted_with_prompt" for f in files["files"])
+        assert files["metrics"]["attachment_evidence"]==["pdf_stem_and_type"]*5
+        assert files["metrics"]["echo"]=="exact" and files["metrics"]["receipt_count"]==5
         photo=query("生成",task="image",quality="highest")
         assert photo["images"][0]["width"]==79
         research=query("研究主题",task="deep_research",expected="awaiting_confirmation")

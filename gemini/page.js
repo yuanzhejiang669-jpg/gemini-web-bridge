@@ -78,6 +78,17 @@ async ({op, fingerprint, tag, text, model='current', thinking='current', output=
     const remaining=[...list];
     const evidence=[];
     for(const item of chips){
+      // The current Gemini PDF tile renders the type and the exact stem separately.
+      const ext=item.querySelector?.('.gem-attachment-extension-label')?.innerText?.trim();
+      const stem=item.querySelector?.('.gem-attachment-text')?.innerText?.trim();
+      if(ext?.toLowerCase()==='pdf'&&stem){
+        const hit=remaining.findIndex(f=>f.mime==='application/pdf'&&/\.pdf$/i.test(f.name)&&f.name.slice(0,-4)===stem);
+        const match=hit===-1?remaining.findIndex(f=>f.mime==='application/pdf'&&f.name===stem):hit;
+        if(match===-1)return {pending:'attachment_unverified'};
+        remaining.splice(match,1);
+        evidence.push(hit===-1?'name':'pdf_stem_and_type');
+        continue;
+      }
       const labels=[item,...all('[title],[alt],[aria-label],[data-file-name]',item)]
         .flatMap(e=>['data-file-name','title','alt','aria-label'].map(prop=>e.getAttribute(prop)))
         .concat([item.innerText,item.textContent]).filter(Boolean);
@@ -537,7 +548,15 @@ async ({op, fingerprint, tag, text, model='current', thinking='current', output=
   const plainQuestion=()=>{
     if(!q)return '';
     const content=q.querySelector?.('[data-test-id="user-query-text"],.query-text,.user-query-text');
-    if(content)return content.innerText||content.textContent||'';
+    if(content){
+      // Gemini duplicates the whole question in its screen-reader heading.
+      // Match only the rendered query lines, retaining user line breaks.
+      if(content.querySelector?.('.screen-reader-user-query-label.cdk-visually-hidden')){
+        const lines=all('.query-text-line',content);
+        if(lines.length)return lines.map(e=>e.innerText??e.textContent??'').join('\n');
+      }
+      return content.innerText||content.textContent||'';
+    }
     if(q.cloneNode){
       const clean=q.cloneNode(true);
       for(const el of all(chipSelector+',button,mat-icon,.cdk-visually-hidden,.sr-only',clean))el.remove();

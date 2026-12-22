@@ -104,7 +104,8 @@ async function receive(ws, event) {
   if (seen.size > 2048) seen.delete(seen.keys().next().value);
   send(ws,{type:'ack',id:data.id});
   try {
-    const result = await perform(data.tabId, data.code);
+    const result = data.code?.cmd === 'gemini_anchor' ?
+      await geminiOpenAnchor(data.code.slot) : await perform(data.tabId, data.code);
     send(ws,{type:'result',id:data.id,result});
   } catch {
     send(ws,{type:'error',id:data.id,error:'gemini_command_failed'});
@@ -120,7 +121,6 @@ async function connect() {
   try {
     const {port, token} = await (await fetch(chrome.runtime.getURL('connection.json'),{cache:'no-store'})).json();
     if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^[a-f0-9]{64}$/.test(token)) return;
-    if (!(await chrome.tabs.query({})).some(usable)) return;
     // Authenticate the local server before sharing tab URLs. No secret in the URL.
     const ws = new WebSocket('ws://127.0.0.1:' + port + '/gemini');
     socket = ws;

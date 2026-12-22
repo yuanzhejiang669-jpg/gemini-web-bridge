@@ -52,7 +52,7 @@ def check_path(path):
         if item.exists() or item.is_symlink():
             meta = item.lstat()
             require(not stat.S_ISLNK(meta.st_mode) and not (
-                getattr(meta, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT),
+                getattr(meta, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 1024)),
                 f"请先核实链接或重定向目录 {item}，安装器不会修改它。")
     if path.exists():
         require(path.is_file() and path.stat().st_nlink == 1, f"不是独立的普通文件 {path}")

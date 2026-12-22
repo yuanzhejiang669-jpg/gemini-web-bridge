@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
 import struct
 import time
 
@@ -22,7 +23,7 @@ CHUNK = 384 * 1024  # transport block size, not a file size or prompt limit
 SECRET_NAMES = {
     "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa", ".npmrc", ".netrc", ".pypirc",
     "credentials", "cookies", "cookies.sqlite", "login data", "local state",
-    "bridge-token.local.js", "connection.json", "queue.sqlite3", "auth.json", ".mcp.json", "mcp_config.json",
+    "bridge-token.local.js", "connection.json", "settings.local.json", "queue.sqlite3", "auth.json", ".mcp.json", "mcp_config.json",
 }
 PRIVATE_DIRS = {".ssh", ".gnupg", ".aws", ".azure", ".kube", ".git", ".gemini-web-bridge"}
 MIME = {
@@ -41,6 +42,14 @@ def local_file(value, root=None):
     path = Path(value)
     if not path.is_absolute() or ".." in path.parts or (os.name == "nt" and ":" in value[2:]):
         raise Failure("absolute_local_file_required")
+    # Accept standard Darwin aliases only. Continue checking the canonical
+    # tree component-by-component; user-created links are never followed.
+    if sys.platform == "darwin" and root is None:
+        for alias in (Path("/var"), Path("/tmp")):
+            target = Path("/private") / alias.name
+            if path.is_relative_to(alias) and alias.is_symlink() and alias.resolve()==target:
+                path = target / path.relative_to(alias)
+                break
     if root is not None and not path.is_relative_to(root):
         raise Failure("file_outside_authorized_uploads")
     name = path.name.lower()
@@ -52,7 +61,7 @@ def local_file(value, root=None):
     try:
         for item in (path, *path.parents):
             info = item.lstat()
-            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & getattr(stat,"FILE_ATTRIBUTE_REPARSE_POINT",1024):
                 raise Failure("file_link_not_allowed")
         if not path.is_file():
             raise Failure("not_regular_file")

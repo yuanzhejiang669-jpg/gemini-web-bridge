@@ -1,8 +1,13 @@
 ﻿[CmdletBinding()]
 param(
-    [ValidateSet('install','doctor','bind','uninstall')][string]$Action = 'install',
+    [ValidateSet('install','doctor','bind','uninstall','open')][string]$Action = 'install',
     [ValidateSet('codex','antigravity','both')][string]$Clients,
     [ValidateSet('gemini','browser-control')][string]$Transport,
+    [ValidateSet('auto','chrome','edge')][string]$Browser,
+    [ValidateSet('auto','tab','manual')][string]$Startup,
+    [ValidateSet('existing','dedicated')][string]$Profile,
+    [ValidateSet('fallback','never')][string]$Focus,
+    [ValidatePattern('^[0-9]*$')][string]$AccountSlot,
     [string]$HomeDirectory,
     [ValidateRange(0,65535)][int]$Port,
     [switch]$DryRun,
@@ -66,6 +71,11 @@ if ($Action -eq 'install') {
     }
 }
 $argvList = @('-I','-B','-X','utf8',$setup,$Action)
+if ($Browser) { $argvList += @('--browser',$Browser) }
+if ($Startup) { $argvList += @('--startup',$Startup) }
+if ($Profile) { $argvList += @('--profile',$Profile) }
+if ($Focus) { $argvList += @('--focus',$Focus) }
+if ($PSBoundParameters.ContainsKey('AccountSlot')) { $argvList += "--account-slot=$AccountSlot" }
 if ($HomeDirectory) { $argvList += @('--home',$HomeDirectory) }
 if ($Clients) { $argvList += @('--clients',$Clients) }
 if ($Transport) { $argvList += @('--transport',$Transport) }

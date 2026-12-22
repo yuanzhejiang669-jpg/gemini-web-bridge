@@ -851,4 +851,45 @@ class DeliveryTest(unittest.TestCase):
             self.assertFalse(b.submit_once('9','ref','test',{})['focus_used'])
             activate.assert_not_called()
 
+class CapabilityStartupTest(unittest.TestCase):
+    def survey(self, delay, never=False, switch=False):
+        b=s.Browser()
+        clock=[0.]
+        observed=[]
+        def page(tab,op):
+            if op=='probe':
+                if switch and clock[0]>=.5: return {'matched':False,'error':'account'}
+                return {'matched':True,'editor':True,'model':'' if never or clock[0]<delay else 'Neon'}
+            if op=='capabilities':
+                observed.append(clock[0])
+                return {'models':[] if never or clock[0]<delay else ['Neon']}
+            if op=='disposable':return {'safe':False}
+            if op=='observe_tab':return {}
+            raise AssertionError('Unexpected page operation '+op)
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(b,'anchor',return_value=('1','/app')))
+            stack.enter_context(patch.object(b,'open_background',return_value='2'))
+            stack.enter_context(patch.object(b,'adopt_tab',return_value=True))
+            stack.enter_context(patch.object(b,'page',side_effect=page))
+            stack.enter_context(patch.object(s.time,'monotonic',side_effect=lambda: clock[0]))
+            stack.enter_context(patch.object(s.time,'sleep',side_effect=lambda n:clock.__setitem__(0,clock[0]+n)))
+            r=b.survey('capabilities')
+            self.assertEqual(len(observed),1)
+            return r,observed[0]
+
+    def test_delay_does_not_hide_models(self):
+        result,when=self.survey(2.25)
+        self.assertEqual(result['models'],['Neon'])
+        self.assertEqual(when,2.25)
+        self.assertEqual(self.survey(0)[1],0)
+
+    def test_no_picker_still_surveys_other_tools(self):
+        result,when=self.survey(0,never=True)
+        self.assertEqual(result['models'],[])
+        self.assertGreater(when,0)
+        self.assertLess(when,30)
+
+    def test_identity_change_stops_probe(self):
+        with self.assertRaisesRegex(s.Failure,'account'):self.survey(3,switch=True)
+
 if __name__=='__main__': unittest.main()

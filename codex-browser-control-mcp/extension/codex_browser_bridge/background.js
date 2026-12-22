@@ -435,6 +435,15 @@ function connectWS() {
       const data = JSON.parse(event.data);
       if (data.id && data.code) {
         let code = data.code;
+        if (MANAGED && code?.cmd === 'gemini_anchor') {
+          try {
+            const result = await geminiOpenAnchor(code.slot);
+            current.send(JSON.stringify({type:'result',id:data.id,result}));
+          } catch {
+            current.send(JSON.stringify({type:'error',id:data.id,error:'anchor_unavailable'}));
+          }
+          return;
+        }
         // If code is a JSON string representing an object, parse it
         if (typeof code === 'string') {
           try { const p = JSON.parse(code); if (p && typeof p === 'object') code = p; } catch (_) {}

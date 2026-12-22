@@ -1,14 +1,18 @@
-# Gemini Web Bridge 2.0
+# Gemini Web Bridge 2.1.0
 
 让 **Codex 和 Antigravity（反重力）** 在本机调用你已登录的 Gemini 网页。你在客户端提出任务，MCP 把指定的原文交给 Gemini，再把第一份回复或文件带回本机。
 
-2.0 在原有 Gemini Web MCP 和 Codex Browser Control 的基础上增加了原件上传、动态选模、图片生成与修改、深度研究、网页会话选择和资源调度。仓库内含两个 MCP 的源码、浏览器扩展、配套 Skill、安装器和测试。无需飞书、Bot、其他 GitHub 项目或 Gemini API Key。每台电脑单独配对，使用自己的 Google 账号。
+**[下载最新正式版](https://github.com/yuanzhejiang669-jpg/gemini-web-bridge/releases/latest)** · [Mac 安装](#mac-安装) · [使用与进度](docs/usage.md) · [部署细节](docs/deployment.md)
 
-**从旧版更新**　先结束未完成的任务，解压新版，在新版目录运行 `python setup.py install --dry-run`，核对后运行 `python setup.py install`。安装器保留原有配对、账号和安装模式。点浏览器扩展的「重新加载」，重新打开客户端并运行 `python setup.py doctor --live`。如果旧版由其他程序安装，遇到同名配置请先确认来源。不要覆盖原配置。
+2.1 支持按需启动 Chrome 或 Edge、补开 Gemini 页、独立浏览器配置、MCP 实时进度和可选正文预览。Mac 可用双击安装入口，另提供实验性的 Safari 通道。保留原件上传、动态选模、图片生成与修改、深度研究、网页会话选择和资源调度。
+
+仓库内含两个 MCP 的源码、浏览器扩展、配套 Skill、安装器和测试。无需飞书、Bot、其他 GitHub 项目或 Gemini API Key。每台电脑单独配对，使用自己的 Google 账号。
+
+**从旧版更新**　先结束未完成的任务，解压新版，在新版目录运行 `python setup.py install --dry-run`，核对后运行 `python setup.py install`。安装器保留原有配对、账号和安装模式。Chrome 或 Edge 用户点扩展的「重新加载」。然后重新打开客户端并运行 `python setup.py doctor --live`。如果旧版由其他程序安装，遇到同名配置请先确认来源。不要覆盖原配置。
 
 ## 把这段发给你的 Agent
 
-> 请使用我提供的 Gemini Web Bridge 2.0 安装包，先核对 setup.py 中的版本，再阅读包内 README 和 AGENTS.md。在我的电脑上为 Codex 和 Antigravity 安装 Gemini 网页模式。先检查 Python、Node.js 和已有配置，预览后安装。保留其他 MCP 和 Skill。告诉我需要加载的扩展目录，让我自己在本机绑定邮箱、登录 Gemini。然后运行 doctor --live 验证，不要提交问题。未完成的步骤请具体说明。
+> 请使用此仓库最新正式版，先核对 setup.py 中的版本，再阅读包内 README 和 AGENTS.md。在我的电脑上为 Codex 和 Antigravity 安装 Gemini 网页模式。先检查 Python、Node.js 和已有配置，预览后安装。保留其他 MCP 和 Skill。我用 Windows 或 Mac。优先选择 Chrome 或 Edge，按需启动浏览器和网页。告诉我需要加载的扩展目录，让我本人在本机绑定邮箱、登录 Gemini。然后运行 doctor --live 验证，不要提交问题。未完成的步骤请具体说明。
 
 如果还要像原部署一样在两个客户端中使用独立的通用浏览器工具，把「Gemini 网页模式」改成「完整 Browser Control 模式，我同意使用具有全部网站访问权限的扩展」。两个选项都在此仓库。
 
@@ -16,8 +20,21 @@
 | --- | --- | --- |
 | Gemini 网页模式（默认） | `gemini_web`，内置 Browser Control 传输服务 | 限定 `gemini.google.com`，执行随扩展打包的固定页面函数 |
 | 完整 Browser Control 模式 | `gemini_web` 和 `codex_browser_control` | 原通用扩展可访问所有网站、标签页、Cookie 和调试器。仅在可信个人环境按需启用 |
+| Safari 模式（Mac 实验性） | 仅 `gemini_web`，通过 Apple Events 操作 Safari | 需要本人允许自动化与来自 Apple 事件的 JavaScript，无需 Chrome 扩展 |
 
-**两种模式都要加载一次扩展。每台电脑只选一种模式，只在一个浏览器配置中加载。** 专用和完整模式使用同一套 Gemini 功能，包括文件、图片和深度研究。通用浏览器自动化需要完整模式。各模式的必需文件都在这里。
+**每台电脑选一种模式。** Chrome 和 Edge 的专用与完整模式都需在一个选定配置中加载一次扩展。两者共用 Gemini 网页功能。只调用 Gemini 时推荐专用模式。
+
+## Mac 安装
+
+1. 完整解压正式版。准备 [Python 3.11+](https://www.python.org/downloads/macos/)。Chrome、Edge 模式还需 [Node.js 22+](https://nodejs.org/en/download) 和所选浏览器。安装器会查找 Apple Silicon 和 Intel 常用的安装路径。
+2. 双击 `install.command`，按提示选择浏览器和权限，检查预览后再确认。回车默认选独立配置，优先 Chrome。也可以在已确认来源的项目目录运行 `bash install.command`。无需更改系统安全策略。
+3. 本人在终端绑定邮箱。Chrome 或 Edge 会打开所选配置，Finder 显示扩展目录。进入 `chrome://extensions` 或 `edge://extensions`，启用开发者模式，加载选中的 `extension` 文件夹，在这个配置里登录 Gemini。独立配置不会复制日常浏览器的登录信息。
+4. 回到终端按回车验证。重开 Codex 和 Antigravity，再调用 `gemini_status`。已有的浏览器配对或账号绑定会保留。
+
+**使用 Safari 时**，在安装器里选 5，或运行 `python3 setup.py install --transport safari`。请在 Safari 的「设置 → 高级」显示网页开发者功能，并在开发者设置中允许「来自 Apple 事件的 JavaScript」。首次运行时，macOS 可能要求终端、Codex 或 Antigravity 分别取得自动化权限。此开关影响所有获得相应权限的本机调用方，请只授权可信程序。脚本只对 Gemini 页面调用网页逻辑，只在它创建的后台标签中输入任务。需要浏览器级隔离时选 Chrome 或 Edge 专用模式。[Apple 开发者设置](https://developer.apple.com/documentation/safari-developer-tools/developer-settings)
+
+Safari 通道使用系统 `osascript`，无需 Node、Xcode 或浏览器扩展。推荐先在已登录的普通 Safari 窗口里验证，避免同时打开多个账号。已用真实 WebKit 引擎和模拟 Apple 事件接口做离线验证，尚需在真实 Mac 验证系统授权、窗口行为和实际站点。
+
 
 ## Windows 快速安装
 
@@ -43,7 +60,7 @@
 %USERPROFILE%\.gemini-web-bridge\extension
 ```
 
-5. 用同一浏览器打开 [Gemini 定位页](https://gemini.google.com/app#codex-gemini)，登录绑定的账号并保留这个标签页。多账号时打开对应的 `/u/数字/app#codex-gemini`，仅保留一个定位页。重新打开 Codex 和 Antigravity。
+5. 首次用同一浏览器打开 [Gemini 定位页](https://gemini.google.com/app#codex-gemini)，登录绑定的账号。多账号时可指定 `--account-slot 1`，或在对应的 `/u/数字/app#codex-gemini` 页面仅保留一个定位页。重新打开 Codex 和 Antigravity。后续调用可自动补开入口。
 6. 双击 `doctor.cmd` 或执行 `.\install.ps1 -Action doctor -Live`。看到「网页已连接，账号匹配」后，在目标客户端输入「只调用 gemini_status 检查是否就绪，不发问题」。应返回 `ready: true`。离线检查通过只代表安装和 MCP 启动正常。
 
 ### PowerShell 脚本无法运行时
@@ -58,7 +75,30 @@ python -I -B -X utf8 setup.py bind
 python -I -B -X utf8 setup.py doctor --live
 ```
 
-完整模式在两条 `install` 命令后都加 `--transport browser-control`。仅装一个客户端时用 `--clients codex` 或 `--clients antigravity`。默认给两个客户端注册。已安装后再选另一个客户端会追加注册。非 Windows 用户可用 `python3` 执行相同命令，当前测试平台是 Windows。
+完整模式在两条 `install` 命令后都加 `--transport browser-control`。仅装一个客户端时用 `--clients codex` 或 `--clients antigravity`。默认给两个客户端注册。已安装后再选另一个客户端会追加注册。Mac 上可用 `python3` 执行相同命令。
+
+## 浏览器与后台运行
+
+运行 `install` 可重复更新启动选项，未指定的选项会保留。切换后重载 MCP。网页模式下第一次加载扩展、绑定邮箱、登录和网站验证都由本人完成。
+
+| 需求 | 安装参数 |
+| --- | --- |
+| 自动复用已配对浏览器，关闭后按需启动 | `--startup auto`，普通安装默认 |
+| 仅在已运行的浏览器中补开入口 | `--startup tab` |
+| 浏览器和定位页都由本人打开 | `--startup manual`，指定 `--home` 隔离安装时默认 |
+| 指定 Chrome、Edge，或自动选择 | `--browser chrome`、`--browser edge`、`--browser auto` |
+| 日常配置、独立配置 | `--profile existing`、`--profile dedicated`。Safari 只用现有窗口 |
+| 禁止发送时临时切到任务页 | `--focus never`。Chromium 默认 `fallback`，Safari 固定 `never` |
+
+例如，在 Windows 上使用独立 Chrome 配置并严格保持后台，可以运行以下命令。Mac 把 `python` 换成 `python3`。
+
+```sh
+python setup.py install --browser chrome --profile dedicated --startup auto --focus never --dry-run
+python setup.py install --browser chrome --profile dedicated --startup auto --focus never
+python setup.py open
+```
+
+`open` 用于首次配置或重新登录，会请求显示所选浏览器。日常使用时无需常开终端。连接成功后可最小化，网页有时会限制后台交互。严格后台模式下未确认送达时会停止，避免重发。切换浏览器或配置前，先在旧配置中停用此扩展，再在新配置里加载已安装的扩展。
 
 ## 使用示例
 
@@ -92,6 +132,10 @@ python -I -B -X utf8 setup.py doctor --live
 | --- | --- |
 | `account_not_bound` | 在个人终端执行 `bind.cmd`。切换账号前先结束任务，再执行 `python setup.py bind --change-account` 并重启客户端 |
 | `extension_offline` / `open_gemini` | 确认加载了安装目录中的扩展，打开定位页，单击扩展图标，再运行 `doctor --live`。服务按需启动，空闲时断开正常 |
+| `browser_not_found` / `wrong_browser` | 检查浏览器安装位置和已加载扩展的配置。用 `install --browser chrome` 或 `install --browser edge` 改选，随后重载客户端 |
+| `reload_extension` | 在扩展管理页重新加载升级后的扩展 |
+| `safari_automation_denied` / `safari_javascript_denied` | 检查当前调用方的 macOS 自动化权限和 Safari 开发者设置 |
+| `safari_offline` / `safari_window` / `safari_timeout` | 打开普通 Safari 窗口，核对原任务再检查连接。不要自动重发 |
 | `login` / `account` / `verification` | 在目标浏览器中核对账号并由本人完成登录或验证。检查网页能否显示当前账号邮箱 |
 | `choose_browser` / `pin_changed` | 仅让一个浏览器配置启用此扩展，保留一个定位页 |
 | `bridge_auth` / `port_in_use` | 检查扩展目录。端口冲突时重跑 `python setup.py install --port 0`，重新加载扩展、重启客户端 |
@@ -107,9 +151,9 @@ python -I -B -X utf8 setup.py doctor --live
 
 ## 更新、卸载与数据
 
-- 下载新版解压后重跑 `install`，保留配对信息、原有客户端和安装模式。浏览器扩展需要点「重新加载」。升级前结束当前任务。
+- 下载新版解压后重跑 `install`，保留配对信息、原有客户端和安装模式。使用扩展的模式需要点「重新加载」。升级前结束当前任务。
 - 切换模式时，先在浏览器中移除旧扩展，再在原项目目录执行 `python setup.py uninstall`，重新选择安装模式并绑定。`uninstall --dry-run` 可预览。安装器仅移除自己登记且未被改写的文件和配置项。
-- 运行目录为 `~/.gemini-web-bridge/`。任务队列、会话对应关系、回复文件在 `data/` 中。卸载会保留这些个人数据、空目录、安装锁和额外安装的依赖。已发送内容仍受 Google 账号和网页历史设置管理。
+- 运行目录为 `~/.gemini-web-bridge/`。任务队列、会话对应关系、回复文件在 `data/` 中。独立配置位于 `browser-chrome/` 或 `browser-edge/`，含登录状态，卸载时会保留。卸载会保留这些个人数据、空目录、安装锁和额外安装的依赖。已发送内容仍受 Google 账号和网页历史设置管理。
 - 仅分发本仓库的公开链接。不要分享运行目录、浏览器配置、任务数据库或截图里的登录信息。
 
 ## 能力范围
@@ -118,7 +162,7 @@ MCP 支持经授权的任务原文与本地文件原件，网页返回的文本�
 
 文件格式、数量、生成质量、验证码、模型和额度依赖登录的 Google 账号及网页。没有对应控件时会说明限制。附件功能验证的是原件传输和网页回执，不能保证模型逐个解析所有内容。研究报告按能读取的网页正文和来源保存，图表或跨域嵌入内容可能无法完整导出。
 
-本版已在两种扩展模式下用独立 Chrome 和离线网页样例进行集成验证。正式网页可能因账号、地区和灰度更新而不同。详见 [验证范围](docs/deployment.md)。
+本版已用独立 Chrome 验证两种扩展模式，并通过 WebKit 离线页面测试 Safari 适配代码。实机平台为 Windows。正式网页可能因账号、地区和灰度更新而不同。详见 [验证范围](docs/deployment.md)。
 
 [部署细节与验证方法](docs/deployment.md) · [给 Agent 的安装说明](AGENTS.md) · [配套 Skill](skills/gemini-web/SKILL.md) · [Browser Control 独立组件](codex-browser-control-mcp/README.md)
 

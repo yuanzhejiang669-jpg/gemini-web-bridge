@@ -12,6 +12,11 @@ node_modules/
 secrets.json
 connection.json
 settings.json
+settings.local.json
+launch.lock
+last-browser
+browser-chrome/
+browser-edge/
 bridge-token.local.js
 .gemini-web-bridge/
 local/

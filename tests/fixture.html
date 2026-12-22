@@ -84,6 +84,12 @@ function append(turn) {
   panel.querySelector('user-query').textContent = turn.text;
   panel.querySelector('message-content').textContent = '离线回复 ' + turn.text;
   const body=panel.querySelector('message-content');
+  if(turn.text==='stream-fixture'){
+    const busy=document.createElement('pending-request');
+    panel.append(busy);
+    body.textContent='部分文字';
+    setTimeout(()=>{body.textContent='离线回复 '+turn.text;busy.remove()},2000);
+  }
   if(turn.task==='image'){
     const img=document.createElement('img');
     img.src=sample(2,2);

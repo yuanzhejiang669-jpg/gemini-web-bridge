@@ -1,10 +1,35 @@
 """Admission control for the shared per-account worker. No site quota guesses."""
 import os
 import time
+import sys
+import re
+import subprocess
+
+
+_mac_reading = (0, None)
+
+
+def mac_available():
+    global _mac_reading
+    stamp, size = _mac_reading
+    if time.monotonic() < stamp:
+        return size
+    try:
+        stats = subprocess.check_output(["/usr/bin/vm_stat"], timeout=2, stderr=subprocess.DEVNULL,
+                                        env={"LC_ALL":"C"}).decode("ascii",errors="ignore")
+        width = re.search(r"page size of ([0-9]+) bytes", stats)
+        pages = re.findall(r"^Pages (?:free|inactive):\s*([0-9]+)", stats, re.M)
+        size = int(width[1]) * sum(map(int,pages)) if width and pages else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        size = None
+    _mac_reading = time.monotonic()+3, size
+    return size
 
 
 def available_bytes():
     try:
+        if sys.platform == "darwin":
+            return mac_available()
         if os.name == "nt":
             import ctypes
             class Memory(ctypes.Structure):

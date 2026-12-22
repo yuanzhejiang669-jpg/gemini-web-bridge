@@ -20,6 +20,37 @@ globalThis.geminiPair = async function pair(ws, token) {
   if (!await crypto.subtle.verify('HMAC',key,signature,enc.encode('server:' + context)))
     throw Error('wrong_server');
   const proof = hex(await crypto.subtle.sign('HMAC',key,enc.encode('extension:' + context)));
-  ws.send(JSON.stringify({type:'pair',proof}));
+  const ua = globalThis.navigator?.userAgent || '';
+  const brands = globalThis.navigator?.userAgentData?.brands?.map(item => item.brand) || [];
+  const family = brands.includes('Microsoft Edge') || /\bEdg\//.test(ua) ? 'edge' :
+    brands.includes('Google Chrome') || /\b(?:Headless)?Chrome\//.test(ua) ? 'chrome' : '';
+  ws.send(JSON.stringify({type:'pair',proof,family}));
   ws.geminiReady = true;
+};
+
+// Only the authenticated local service can request this one fixed, read-only
+// landing page. No browser-wide tab permission is needed in focused mode.
+let openingGemini;
+globalThis.geminiOpenAnchor = function(slot = '') {
+  if (typeof slot !== 'string' || !/^[0-9]*$/.test(slot)) throw Error('slot');
+  if (openingGemini) return openingGemini;
+  openingGemini = (async () => {
+    const path = (slot ? '/u/' + slot : '') + '/app';
+    const tabs = await chrome.tabs.query({});
+    const matches = url => {
+      try {
+        const u = new URL(url);
+        return u.origin === 'https://gemini.google.com' && !u.username && !u.password &&
+          /^\/(?:u\/[0-9]+\/)?app(?:\/[\w-]+)?\/?$/.test(u.pathname) &&
+          (!slot || u.pathname === path || u.pathname.startsWith(path + '/'));
+      } catch { return false; }
+    };
+    if (tabs.some(t => !t.incognito && matches(t.pendingUrl || t.url))) return {opened:false};
+    const target = tabs.find(t => t.active && !t.incognito && t.windowId > 0);
+    if (!target) throw Error('window');
+    const created = await chrome.tabs.create({windowId:target.windowId, active:false,
+      url:'https://gemini.google.com' + path + '#codex-gemini'});
+    return {opened:true, id:created.id};
+  })().finally(() => { openingGemini = null; });
+  return openingGemini;
 };

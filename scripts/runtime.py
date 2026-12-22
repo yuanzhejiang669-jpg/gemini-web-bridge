@@ -11,13 +11,15 @@ from storage import Problem, json_bytes, read, require, strict_object
 
 ROOT = Path(__file__).resolve().parents[1]
 BC = "codex-browser-control-mcp"
-PUBLIC = ("gemini/server.py", "gemini/page.js", "gemini/local_bridge.py", "gemini/assets.py", "gemini/capacity.py",
-          BC + "/src/server.mjs", BC + "/src/snapshot-cache.mjs", BC + "/src/workflow.mjs", BC + "/LICENSE")
+COMMON = ("gemini/server.py", "gemini/page.js", "gemini/local_bridge.py", "gemini/assets.py",
+          "gemini/capacity.py", "gemini/launcher.py", "gemini/feedback.py")
+SAFARI = COMMON + ("gemini/safari.py", "gemini/safari.js")
+PUBLIC = COMMON + (BC + "/src/server.mjs", BC + "/src/snapshot-cache.mjs", BC + "/src/workflow.mjs", BC + "/LICENSE")
 OPTIONAL = ("gemini/browser_control.py", BC + "/package.json", BC + "/package-lock.json",
             BC + "/vendor/generic_simphtml_bridge.py", BC + "/vendor/generic_simphtml.py")
 FOCUSED = ("manifest.json", "background.js", "popup.html", "popup.js")
 FULL = FOCUSED + ("content.js", "config.js")
-KNOWN = {"runtime/" + name for name in PUBLIC + OPTIONAL} | {"extension/" + name for name in FULL} | {
+KNOWN = {"runtime/" + name for name in PUBLIC + OPTIONAL + SAFARI} | {"extension/" + name for name in FULL} | {
     "extension/bridge-token.local.js", "extension/page-entry.js", "extension/connection.json", "extension/pairing.js"}
 
 
@@ -62,6 +64,8 @@ def pairing(base, previous, requested):
 
 
 def sources(transport, pair):
+    if transport == "safari":
+        return {"runtime/" + name: (ROOT / name).read_bytes() for name in SAFARI}
     full = transport == "browser-control"
     files = {}
     for name in PUBLIC + (OPTIONAL if full else ()):

@@ -1237,6 +1237,8 @@ function pairExtension(socket, message) {
   }
   if (data.type === "pair" && socket._pairing && safeTokenEqual(data.proof, socket._pairing)) {
     delete socket._pairing;
+    socket._geminiPaired = true;
+    if (["edge", "chrome"].includes(data.family)) socket._geminiFamily = data.family;
     socket.setTimeout(0);
     extensionSockets.add(socket);
     return;
@@ -1305,6 +1307,21 @@ function startExtensionBridge() {
         if (!isBridgeRequestAuthorized(req, data)) return writeUnauthorized(res);
         if (data.cmd === "get_health") {
           httpJson(res, { r: extensionBridgeHealth() });
+          return;
+        }
+        if (managedTransport && data.cmd === "gemini_anchor") {
+          try {
+            if (extensionSockets.size !== 1 || typeof data.slot !== "string" || !/^[0-9]*$/.test(data.slot)) {
+              throw new Error("Invalid anchor");
+            }
+            const [socket] = extensionSockets;
+            if (!socket._pairing && socket._geminiPaired) {
+              const result = await extensionExecute({socket}, {cmd: "gemini_anchor", slot: data.slot}, {timeoutMs: 6000});
+              httpJson(res, {r: result.data});
+            } else {
+              httpJson(res, {r: {error: "unpaired_extension"}});
+            }
+          } catch { httpJson(res, {r: {error: "anchor_failed"}}); }
           return;
         }
         if (data.cmd === "get_all_sessions") {
@@ -1532,6 +1549,8 @@ async function remoteBrowserBridgeSessions(args = {}) {
 function extensionBridgeHealth() {
   return {
     geminiTransport: process.env.GEMINI_WEB_TRANSPORT === "1",
+    browserFamily: extensionSockets.size === 1 ? [...extensionSockets][0]._geminiFamily : undefined,
+    anchorSupported: managedTransport && extensionSockets.size === 1 && !![...extensionSockets][0]._geminiPaired,
     server: SERVER_NAME,
     version: SERVER_VERSION,
     bridge: extensionBridgeStatus,

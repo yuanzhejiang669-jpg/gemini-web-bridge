@@ -28,19 +28,29 @@ function setup(command,args=[],input=''){
   assert.equal(run.status,0,run.stderr || run.stdout);
 }
 console.log('Isolated test home',home);
-setup('install',['--port','0','--transport',mode]);
+setup('install',['--port','0','--transport',mode,'--startup','tab']);
 setup('bind',['--account-stdin'],'person@example.invalid\n');
 setup('doctor');
 const mcp = JSON.parse(readFileSync(join(home,'.gemini/config/mcp_config.json'),'utf8')).mcpServers;
 function connect(entry){
   const processHandle = spawn(entry.command, entry.args, {cwd:home, env:{...env,...entry.env},stdio:['pipe','pipe','inherit']});
   const lines = createInterface({input:processHandle.stdout});
+  const replies=lines[Symbol.asyncIterator]();
+  const events=[];
   let seq=0;
   async function rpc(method, params={}) {
     const id=++seq;
-    const received=once(lines,'line',{signal:AbortSignal.timeout(48000)});
     processHandle.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');
-    const answer=JSON.parse((await received)[0]);
+    let answer;
+    const timeout=AbortSignal.timeout(48000);
+    const expired=new Promise((_,reject)=>timeout.addEventListener('abort',()=>reject(Error('RPC deadline')),{once:true}));
+    for (;;) {
+      const {value,done}=await Promise.race([replies.next(),expired]);
+      assert.ok(!done,'stdio server stopped');
+      answer=JSON.parse(value);
+      if(answer.method!=='notifications/progress')break;
+      events.push(answer.params);
+    }
     assert.equal(answer.id,id);
     assert.ok(answer.result, 'RPC error');
     return answer.result;
@@ -55,7 +65,7 @@ function connect(entry){
     processHandle.stdin.end();
     try {await closed;} catch {processHandle.kill(); throw Error('MCP process did not exit');}
   }
-  return {rpc,call,close};
+  return {rpc,call,close,events};
 }
 const context = await chromium.launchPersistentContext(join(home,'profile'),{
   headless:true, channel:'chromium', serviceWorkers:'allow',
@@ -92,9 +102,7 @@ try {
       };
     });
   }
-  const page = context.pages()[0] || await context.newPage();
-  await page.goto('https://gemini.google.com/app#codex-gemini');
-  assert.equal(await page.locator('.ql-editor').count(),1);
+  let page;
   // Chromium can begin extension-created navigations before Playwright attaches.
   // Replay that local fixture navigation through the context interceptor if needed.
   context.on('page', async tab => {
@@ -122,6 +130,14 @@ try {
   const status=await client.call('gemini_status');
   console.log('Account check', status.ready, status.reason || '');
   assert.equal(status.ready,true);
+  assert.equal(status.connected_browser,'chrome');
+  assert.equal(readFileSync(join(base,'last-browser'),'utf8'),'chrome');
+  page=context.pages().find(p=>p.url().endsWith('/app#codex-gemini'));
+  assert.ok(page,'the paired browser should create the missing anchor');
+  assert.equal(await page.locator('.ql-editor').count(),1);
+  assert.equal((await client.call('gemini_status')).ready,true);
+  assert.equal(context.pages().filter(p=>p.url().endsWith('/app#codex-gemini')).length,1);
+  console.log('PASS automatic background landing from no Gemini tabs and reuse');
   await page.locator('a').evaluate(a=>a.setAttribute('aria-label','other@example.invalid'));
   const wrong = await client.call('gemini_status');
   assert.equal(wrong.reason,'account');
@@ -158,6 +174,15 @@ try {
     return result;
   };
   const saved=async key=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).at(-1),key);
+  const streamed=await client.rpc('tools/call',{name:'gemini_submit',_meta:{progressToken:0},
+    arguments:{prompt:'stream-fixture',stream:true,wait_seconds:20,request_id:'demo-stream-001'}});
+  const done=JSON.parse(streamed.content[0].text);
+  assert.equal(done.state,'done',JSON.stringify(done));
+  assert.equal(done.text,'离线回复 stream-fixture');
+  assert.ok(!done.live && !done.metrics.live);
+  assert.ok(client.events.some(e=>e.message.includes('部分文字')),JSON.stringify(client.events));
+  assert.ok(client.events.every((e,i)=>e.progressToken===0&&e.progress===i+1));
+  console.log('PASS opt-in live preview, ordered progress and clean final text');
   const caps=await client.call('gemini_capabilities');
   assert.ok(caps.models?.some(entry=>entry.name==='Test Horizon'),JSON.stringify(caps));
   assert.ok(caps.thinking.some(entry=>entry.name==='Maximum'));

@@ -1,6 +1,6 @@
 // Evaluated only on an account-checked Gemini tab. User text is a JSON argument, never code.
 async ({op, fingerprint, tag, text, model='current', thinking='current', output='auto', warm=false, thread='', expected='', reuse='',
-  task='chat', quality='current', manifest, textSize=0, index, offset, block, sha, planId}) => {
+  task='chat', stream=false, quality='current', manifest, textSize=0, index, offset, block, sha, planId}) => {
   const here=()=>location.origin==='https://gemini.google.com' && self===top &&
     /^\/(?:u\/\d+\/)?app(?:\/[\w-]+)?\/?$/.test(location.pathname);
   if(!here()) return {error:'site'};
@@ -743,7 +743,22 @@ async ({op, fingerprint, tag, text, model='current', thinking='current', output=
   if(busy()){
     state.sawBusy=true;
     state.sample=null;
-    return {pending:'generating',...ids()};
+    const live={pending:'generating',...ids()};
+    if(state.task==='chat' && questionMatches() && live.turn && live.thread && r &&
+       r===all('model-response').at(-1) && !state.touched){
+      const content=r.querySelector('message-content .markdown, message-content, .response-content .markdown, .model-response-text');
+      if(content && !content.closest('thinking-panel,model-thoughts,[aria-hidden=true]') &&
+         !content.querySelector('thinking-panel,model-thoughts,[aria-hidden=true],svg-code-block') && visible(content)){
+        const current=content.innerText || '';
+        live.chars=current.length;
+        if(stream && current){
+          let from=Math.max(0,current.length-1600);
+          if(from && /[\uDC00-\uDFFF]/.test(current[from]))from++;
+          live.preview=current.slice(from);
+        }
+      }
+    }
+    return live;
   }
   if(!q || !r)return {pending:'awaiting_reply',...ids()};
   if(r!==all('model-response').at(-1))return {error:'reply_mismatch'};

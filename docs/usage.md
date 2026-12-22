@@ -1,6 +1,6 @@
 # 使用示例与八个 MCP 工具
 
-先由本人绑定账号、加载扩展并登录。用 `gemini_status` 检查 `ready`。请勿把登录凭据或个人配对信息写入对话。
+先由本人绑定账号、加载 Chrome/Edge 扩展或允许 Safari 自动化，并在选定的配置里登录。用 `gemini_status` 检查 `ready`。请勿把登录凭据或个人配对信息写入对话。
 
 | 工具 | 什么时候用 | 结果 |
 | --- | --- | --- |
@@ -12,6 +12,27 @@
 | `gemini_history` | 查看历史会话 | 默认返回当前上下文的本地记录，可显式选择已加载的网页侧栏 |
 | `gemini_select_conversation` | 用户选定网页侧栏中的会话 | 核对绑定账号、会话和末轮后关联到本地上下文 |
 | `gemini_cancel` | 放弃排队任务或待确认计划 | 取消本地未开始的工作。已提交到网页的内容不会被撤回 |
+
+## 启动与实时反馈
+
+`gemini_status` 返回版本、通道、启动配置、连接状态和账号是否匹配。若查到 `opened=browser`，说明此次尝试启动浏览器。若为 `tab`，说明补开了定位页。确认 `ready=true` 及 `account_match=true` 后才可处理已获授权的网页任务。自动启动仍依赖首次完成安装、登录和权限确认。
+
+MCP 客户端可在 `tools/call` 的 `params._meta.progressToken` 中传递当前请求的进度标识。在提交或查询的等待期间，服务发出按序递增的 `notifications/progress`。反馈包括排队、准备、上传、核对、生成、重新连接和完成。进度数字是事件序号，网页没有提供完成百分比。客户端是否展示取决于自身支持。
+
+```json
+{
+  "jsonrpc":"2.0","id":1,"method":"tools/call",
+  "params":{
+    "name":"gemini_submit",
+    "_meta":{"progressToken":"request-001"},
+    "arguments":{"prompt":"解释潮汐","request_id":"example-tide-001","wait_seconds":25,"stream":true}
+  }
+}
+```
+
+- 只有明确需要普通文字答复的滚动预览时才加 `stream=true`。可见末段最多显示 1600 个 UTF-16 代码单元。预览会被网页修订，不能代替第一份完整结果。最终答复独立保存，预览长度不限制原文。
+- 仅查询状态时使用 `gemini_result`。客户端未支持通知时同样可轮询，在 `running` 期间查看 `metrics.phase` 及可选 `live.stage`、`live.chars` 和 `live.preview`。查询参数 `limit=0` 会省略结果正文和返回字段中的预览。即时提交 `wait_seconds=0` 后，进度由后续查询接收。
+- CLI 为 `server.py --call gemini_submit --follow --progress` 或 `server.py --call gemini_result --follow --progress`。标准输入为工具参数对象，标准错误逐行输出事件，标准输出只返回最后一次查询的 JSON。等待期间不要再次提交原任务。
 
 ## 发送原件
 

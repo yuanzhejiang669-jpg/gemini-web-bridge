@@ -11,6 +11,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import launcher
 
 HOME = Path(os.environ.get("GEMINI_WEB_HOME") or Path.home() / ".gemini-web-bridge").resolve()
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,12 +33,15 @@ def config():
         bots = cfg.get("feishu_instances", [])
         if not isinstance(bots, list) or not all(re.fullmatch(r"[\w-]{1,100}", p) for p in bots):
             raise ValueError()
-        if cfg.get("transport") not in ("gemini", "browser-control"):
+        if cfg.get("transport") not in ("gemini", "browser-control", "safari"):
             raise ValueError()
+        if cfg["transport"] == "safari" and not cfg.get("launch"):
+            raise ValueError()
+        launcher.validate(cfg.get("launch"), cfg["transport"])
         return cfg
     except FileNotFoundError:
         return {"account": "", "transport": "gemini", "missing": True}
-    except (ValueError, OSError, KeyError, AttributeError, TypeError):
+    except (ValueError, OSError, KeyError, AttributeError, TypeError, launcher.LaunchError):
         return {"account": "", "transport": "gemini", "invalid": True}
 
 
@@ -79,6 +83,8 @@ class Transport:
     def __init__(self, account, kind):
         self.account = account
         self.kind = kind
+        self.started = ""
+        self.family = ""
         self.http = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
         self.link = None
 
@@ -154,6 +160,91 @@ class Transport:
                 if info:
                     return info
             raise BridgeError("bridge_offline")
+
+    def bootstrap(self):
+        """Start a missing browser or open one anchor, only before read-only discovery."""
+        cfg = config()
+        if not self.account or self.account != cfg["account"] or self.kind != cfg["transport"]:
+            raise BridgeError("restart_required")
+        opts = cfg.get("launch", {})
+        if opts.get("startup") not in ("tab","auto"):
+            return
+        if self.link is None:
+            self.link = connection()
+
+        def connected():
+            report = self._ensure(cfg.get("node", ""))
+            if report.get("sockets", 0) > 1:
+                raise BridgeError("choose_browser")
+            family = report.get("browserFamily")
+            if family in ("edge","chrome"):
+                if opts["browser"] not in ("auto",family):
+                    raise BridgeError("wrong_browser")
+                self.family = family
+            return report
+
+        def found(h):
+            return h.get("sockets") == 1 and any(
+                launcher.is_app(s.get("url"), opts["slot"]) for s in h.get("sessions", []))
+
+        def observe(h, seconds, predicate):
+            deadline = time.monotonic() + seconds
+            while not predicate(h) and time.monotonic() < deadline:
+                time.sleep(.16)
+                h = connected()
+            return h
+
+        try:
+            health = connected()
+            if found(health):
+                return
+            with launcher.gate(HOME) as handle:
+                health = connected()
+                if found(health):
+                    return
+                if not health.get("sockets"):
+                    # Allow an already-running browser's worker to reconnect first.
+                    health = observe(health, 8 if opts["startup"]=="tab" else 2.3, lambda h:h.get("sockets"))
+                if found(health):
+                    return
+                # A fresh extension announces its tab list immediately after pairing.
+                if health.get("sockets") and not health.get("sessions"):
+                    health = observe(health, .4, lambda h:h.get("sessions"))
+                if found(health):
+                    return
+                if health.get("anchorSupported"):
+                    if launcher.claim(handle, opts, "anchor"):
+                        response = self._request({"cmd":"gemini_anchor","slot":opts["slot"]}, 8)
+                        if not isinstance(response, dict) or type(response.get("opened")) is not bool:
+                            raise BridgeError("reload_extension")
+                        self.started = "tab" if response["opened"] else "connected"
+                elif self.kind == "browser-control" and health.get("sockets") and health.get("sessions"):
+                    # Existing full extension, already authenticated. Only route tabs.create.
+                    route = next((s["id"] for s in health["sessions"] if s.get("type")=="ext_ws"), None)
+                    if not route:
+                        raise BridgeError("open_gemini")
+                    if launcher.claim(handle, opts, "anchor"):
+                        self._request({"cmd":"execute_js","sessionId":str(route),"timeout":6,
+                                       "code":{"cmd":"tabs","method":"create","active":False,
+                                               "url":launcher.landing(opts)}}, 8)
+                        self.started = "tab"
+                else:
+                    if opts["startup"] == "tab":
+                        raise BridgeError("extension_offline" if not health.get("sockets") else "reload_extension")
+                    if launcher.claim(handle, opts, "launch"):
+                        launcher.launch(HOME, opts)
+                        self.started = "browser"
+                health = observe(health, 12, found)
+                if not health.get("sockets"):
+                    raise BridgeError("extension_offline")
+                if not found(health):
+                    raise BridgeError("open_gemini")
+                launcher.resolved(handle)
+                self.started = self.started or "connected"
+        except launcher.LaunchError as exc:
+            raise BridgeError(str(exc)) from None
+        except OSError:
+            raise BridgeError("browser_start_failed") from None
 
     def request(self, body):
         # The active identity and the installed transport must still match after a rebind.
